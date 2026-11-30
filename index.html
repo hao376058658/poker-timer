@@ -34,9 +34,9 @@
 
   .header{ display:flex; justify-content:space-between; align-items:center; margin-bottom:12px; }
   .title{ font-size:18px; font-weight:700; letter-spacing:1px; }
-  .brand{ display:flex; flex-direction:column; line-height:1.1; }
-  .brand-name{ font-size:24px; font-weight:800; letter-spacing:1px; color:var(--gold); }
-  .brand-sub{ font-size:12px; color:var(--dim); letter-spacing:3px; margin-top:3px; }
+  .brand{ display:flex; align-items:baseline; white-space:nowrap; line-height:1.2; }
+  .brand-name{ font-size:22px; font-weight:800; letter-spacing:1px; color:var(--gold); white-space:nowrap; }
+  .brand-sub{ font-size:13px; color:var(--dim); letter-spacing:1px; margin-left:6px; white-space:nowrap; }
   .header-btns{ display:flex; align-items:center; }
   .ghost{ background:var(--card2); border:1px solid var(--line); border-radius:9px;
     padding:7px 13px; font-size:13px; color:var(--txt); cursor:pointer; }
@@ -151,8 +151,7 @@
     <div class="page" id="homePage">
       <div class="header">
         <div class="brand">
-          <div class="brand-name">♠ Aces bar</div>
-          <div class="brand-sub">赛事计时器</div>
+          <span class="brand-name">♠ Aces bar</span><span class="brand-sub">赛事计时器</span>
         </div>
         <span class="header-btns">
           <span class="ghost" id="voiceBtn" onclick="toggleVoice()">🔊</span>
@@ -207,8 +206,7 @@
     <div class="page page-land hidden" id="landPage">
       <div class="header land-header">
         <div class="brand">
-          <div class="brand-name">♠ Aces bar</div>
-          <div class="brand-sub">赛事计时器</div>
+          <span class="brand-name">♠ Aces bar</span><span class="brand-sub">赛事计时器</span>
         </div>
         <span class="header-btns">
           <span class="ghost" id="voiceBtnLand" onclick="toggleVoice()">🔊</span>
@@ -367,24 +365,28 @@ function render(){
   setTxt('avgChips',fmtNum(avg)); setTxt('landAvgChips',fmtNum(avg));
   setTxt('runBtn',runLabel); setTxt('landRunBtn',runLabelShort);
   setTxt('breakBtn',breakLabel); setTxt('landBreakBtn',breakLabel);
+  announceIfChanged();
 }
-function startTimer(){ stopTimer(); timer=setInterval(()=>{ if(!rt.running)return; const prev=rt.currentLevel; applyElapsed(1); render(); if(rt.currentLevel>prev) announceLevel(); },1000); }
+function startTimer(){ stopTimer(); timer=setInterval(()=>{ if(!rt.running)return; applyElapsed(1); render(); },1000); }
 function stopTimer(){ if(timer){ clearInterval(timer); timer=null; } }
 function toggleRun(){ rt.running=!rt.running; persist(); if(rt.running)startTimer(); else stopTimer(); render(); }
 function changePlayers(d){ rt.players=Math.max(0,rt.players+d); persist(); render(); }
 function changeTotalChips(d){ const step=cfg.chipStep||10000; const base=cfg.totalPackages*cfg.chipsPerPackage; const cur=base+(rt.chipOffset||0); let next=cur+d*step; if(next<0)next=0; rt.chipOffset=next-base; persist(); render(); }
 function editPlayers(){ const v=prompt('设置参赛人数（当前 '+rt.players+' 人）',''+rt.players); if(v===null)return; const n=parseInt(v,10); if(isNaN(n)||n<0){alert('请输入有效人数');return;} rt.players=n; persist(); render(); }
-function stepLevel(d){ const n=cfg.levels.length; rt.currentLevel=Math.min(n,Math.max(1,rt.currentLevel+d)); rt.levelRemaining=cfg.levelDuration; persist(); render(); if(d>0) announceLevel(); }
+function stepLevel(d){ const n=cfg.levels.length; rt.currentLevel=Math.min(n,Math.max(1,rt.currentLevel+d)); rt.levelRemaining=cfg.levelDuration; persist(); render(); }
 function resetLevel(){ rt.levelRemaining=cfg.levelDuration; persist(); render(); }
 function toggleBreak(){ if(rt.mode==='play'){rt.mode='break';rt.breakRemaining=cfg.breakDuration;} else {rt.mode='play';} persist(); render(); }
 /* 语音播报 */
 function loadVoices(){ try{ if('speechSynthesis' in window){ window.speechSynthesis.getVoices(); } }catch(e){} }
 function primeAudio(){ try{ if('speechSynthesis' in window){ const u=new SpeechSynthesisUtterance(' '); u.volume=0; window.speechSynthesis.speak(u); } }catch(e){} }
-function speak(text){ if(!cfg.voice)return; try{ if(!('speechSynthesis' in window))return; window.speechSynthesis.cancel(); const u=new SpeechSynthesisUtterance(text); u.lang='zh-CN'; u.rate=0.95; const vs=window.speechSynthesis.getVoices(); const v=vs.find(x=>/^zh/i.test(x.lang||'')); if(v)u.voice=v; window.speechSynthesis.speak(u); }catch(e){} }
-function announceLevel(){ if(!cfg.voice)return; const lv=cfg.levels[rt.currentLevel-1]||{sb:0,bb:0,ante:0}; const base=cfg.totalPackages*cfg.chipsPerPackage; const total=Math.max(0,base+(rt.chipOffset||0)); const avg=rt.players>0?Math.round(total/rt.players):0; const mins=Math.round(cfg.levelDuration/60); speak('当前盲注'+lv.sb+'比'+lv.bb+'，当前参赛人数'+rt.players+'人，总积分牌'+total+'，平均积分牌'+avg+'，倒计时'+mins+'分钟。'); }
+function pickFemaleVoice(){ try{ const vs=('speechSynthesis' in window)?window.speechSynthesis.getVoices():[]; const zh=vs.filter(v=>/^zh/i.test(v.lang||'')); const pref=['ting-ting','tingting','mei-jia','meijia','sinji','huihui','yaoyao','xiaoxiao','xiaoyan','yating']; for(const p of pref){ const v=zh.find(v=>(v.name||'').toLowerCase().indexOf(p)>=0); if(v)return v; } return zh[0]||null; }catch(e){ return null; } }
+function speak(text){ if(!cfg.voice)return; try{ if(!('speechSynthesis' in window))return; window.speechSynthesis.cancel(); const u=new SpeechSynthesisUtterance(text); u.lang='zh-CN'; u.rate=0.95; u.pitch=1.1; const v=pickFemaleVoice(); if(v)u.voice=v; window.speechSynthesis.speak(u); }catch(e){} }
+let lastAnnounce=null;
+function buildAnnounceText(){ const lv=cfg.levels[rt.currentLevel-1]||{sb:0,bb:0,ante:0}; const base=cfg.totalPackages*cfg.chipsPerPackage; const total=Math.max(0,base+(rt.chipOffset||0)); const avg=rt.players>0?Math.round(total/rt.players):0; return '当前盲注'+lv.sb+'比'+lv.bb+'，当前参赛人数'+rt.players+'人，总积分牌'+total+'，平均积分牌'+avg+'。'; }
+function announceIfChanged(){ if(!cfg.voice)return; const base=cfg.totalPackages*cfg.chipsPerPackage; const total=Math.max(0,base+(rt.chipOffset||0)); const key=rt.currentLevel+'|'+rt.players+'|'+total; if(lastAnnounce===null){ lastAnnounce=key; return; } if(lastAnnounce===key)return; lastAnnounce=key; speak(buildAnnounceText()); }
 function updateVoiceUI(){ const label=cfg.voice?'🔊':'🔇'; const b=document.getElementById('voiceBtn'); if(b)b.textContent=label; const bl=document.getElementById('voiceBtnLand'); if(bl)bl.textContent=label; }
 function toggleVoice(){ cfg.voice=!cfg.voice; saveCfg(cfg); updateVoiceUI(); if(cfg.voice){ primeAudio(); speak('语音播报已开启'); } }
-function testVoice(){ if(!cfg.voice){ cfg.voice=true; saveCfg(cfg); updateVoiceUI(); if(document.getElementById('voiceToggle')) document.getElementById('voiceToggle').checked=true; } primeAudio(); announceLevel(); }
+function testVoice(){ if(!cfg.voice){ cfg.voice=true; saveCfg(cfg); updateVoiceUI(); if(document.getElementById('voiceToggle')) document.getElementById('voiceToggle').checked=true; } primeAudio(); speak(buildAnnounceText()); }
 function onVoiceChange(v){ cfg.voice=!!v; saveCfg(cfg); updateVoiceUI(); if(cfg.voice){ primeAudio(); speak('语音播报已开启'); } }
 if('speechSynthesis' in window){ try{ window.speechSynthesis.onvoiceschanged=loadVoices; }catch(e){} loadVoices(); }
 
