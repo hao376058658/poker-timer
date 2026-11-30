@@ -38,6 +38,7 @@
   .ghost{ background:var(--card2); border:1px solid var(--line); border-radius:9px;
     padding:7px 13px; font-size:13px; color:var(--txt); cursor:pointer; }
   .header-btns .ghost{ margin-left:8px; }
+  .switch-wrap{ display:flex; align-items:center; gap:8px; }
 
   .card{ background:var(--card); border:1px solid var(--line); border-radius:16px; padding:16px 14px; margin-bottom:12px; }
   .row{ display:flex; justify-content:space-between; align-items:center; }
@@ -148,6 +149,7 @@
       <div class="header">
         <span class="title">♠ 比赛计时器</span>
         <span class="header-btns">
+          <span class="ghost" id="voiceBtn" onclick="toggleVoice()">🔊</span>
           <span class="ghost" id="orientBtn" onclick="toggleLandscape()">⤢ 横屏</span>
           <span class="ghost" onclick="showSettings()">⚙ 设置</span>
         </span>
@@ -200,6 +202,7 @@
       <div class="header land-header">
         <span class="title">♠ 比赛计时器</span>
         <span class="header-btns">
+          <span class="ghost" id="voiceBtnLand" onclick="toggleVoice()">🔊</span>
           <span class="ghost" onclick="toggleLandscape()">⤡ 竖屏</span>
           <span class="ghost" onclick="showSettings()">⚙ 设置</span>
         </span>
@@ -254,6 +257,12 @@
         <div class="field"><span class="name">到点自动进入下一级</span>
           <label class="switch"><input type="checkbox" id="autoNext" onchange="onAutoNext(this.checked)"><span class="slider"></span></label>
         </div>
+        <div class="field"><span class="name">语音播报</span>
+          <span class="switch-wrap">
+            <span class="ghost" onclick="testVoice()">试听</span>
+            <label class="switch"><input type="checkbox" id="voiceToggle" onchange="onVoiceChange(this.checked)"><span class="slider"></span></label>
+          </span>
+        </div>
       </div>
       <div class="group">
         <span class="gt">筹码配置</span>
@@ -297,7 +306,7 @@ const DEFAULT_LEVELS = [
 ];
 const CFG_KEY='poker_timer_cfg_v1', RT_KEY='poker_timer_rt_v1';
 function clone(o){ return JSON.parse(JSON.stringify(o)); }
-function defaultCfg(){ return { levelDuration:15*60, breakDuration:5*60, autoNext:true, totalPackages:9, chipsPerPackage:10000, chipStep:10000, levels:clone(DEFAULT_LEVELS) }; }
+function defaultCfg(){ return { levelDuration:15*60, breakDuration:5*60, autoNext:true, totalPackages:9, chipsPerPackage:10000, chipStep:10000, voice:true, levels:clone(DEFAULT_LEVELS) }; }
 function getCfg(){ const base=defaultCfg(); try{ const s=localStorage.getItem(CFG_KEY); if(s){ const saved=JSON.parse(s); if(saved&&typeof saved==='object'){ const m=Object.assign({},base,saved); if(!Array.isArray(m.levels)||m.levels.length===0)m.levels=base.levels; return m; } } }catch(e){} return base; }
 function saveCfg(c){ try{ localStorage.setItem(CFG_KEY,JSON.stringify(c)); }catch(e){} }
 function resetCfg(){ const c=defaultCfg(); saveCfg(c); return c; }
@@ -350,15 +359,25 @@ function render(){
   setTxt('runBtn',runLabel); setTxt('landRunBtn',runLabelShort);
   setTxt('breakBtn',breakLabel); setTxt('landBreakBtn',breakLabel);
 }
-function startTimer(){ stopTimer(); timer=setInterval(()=>{ if(rt.running){ applyElapsed(1); render(); } },1000); }
+function startTimer(){ stopTimer(); timer=setInterval(()=>{ if(!rt.running)return; const prev=rt.currentLevel; applyElapsed(1); render(); if(rt.currentLevel>prev) announceLevel(); },1000); }
 function stopTimer(){ if(timer){ clearInterval(timer); timer=null; } }
 function toggleRun(){ rt.running=!rt.running; persist(); if(rt.running)startTimer(); else stopTimer(); render(); }
 function changePlayers(d){ rt.players=Math.max(0,rt.players+d); persist(); render(); }
 function changeTotalChips(d){ const step=cfg.chipStep||10000; const base=cfg.totalPackages*cfg.chipsPerPackage; const cur=base+(rt.chipOffset||0); let next=cur+d*step; if(next<0)next=0; rt.chipOffset=next-base; persist(); render(); }
 function editPlayers(){ const v=prompt('设置参赛人数（当前 '+rt.players+' 人）',''+rt.players); if(v===null)return; const n=parseInt(v,10); if(isNaN(n)||n<0){alert('请输入有效人数');return;} rt.players=n; persist(); render(); }
-function stepLevel(d){ const n=cfg.levels.length; rt.currentLevel=Math.min(n,Math.max(1,rt.currentLevel+d)); rt.levelRemaining=cfg.levelDuration; persist(); render(); }
+function stepLevel(d){ const n=cfg.levels.length; rt.currentLevel=Math.min(n,Math.max(1,rt.currentLevel+d)); rt.levelRemaining=cfg.levelDuration; persist(); render(); if(d>0) announceLevel(); }
 function resetLevel(){ rt.levelRemaining=cfg.levelDuration; persist(); render(); }
 function toggleBreak(){ if(rt.mode==='play'){rt.mode='break';rt.breakRemaining=cfg.breakDuration;} else {rt.mode='play';} persist(); render(); }
+/* 语音播报 */
+function loadVoices(){ try{ if('speechSynthesis' in window){ window.speechSynthesis.getVoices(); } }catch(e){} }
+function primeAudio(){ try{ if('speechSynthesis' in window){ const u=new SpeechSynthesisUtterance(' '); u.volume=0; window.speechSynthesis.speak(u); } }catch(e){} }
+function speak(text){ if(!cfg.voice)return; try{ if(!('speechSynthesis' in window))return; window.speechSynthesis.cancel(); const u=new SpeechSynthesisUtterance(text); u.lang='zh-CN'; u.rate=0.95; const vs=window.speechSynthesis.getVoices(); const v=vs.find(x=>/^zh/i.test(x.lang||'')); if(v)u.voice=v; window.speechSynthesis.speak(u); }catch(e){} }
+function announceLevel(){ if(!cfg.voice)return; const lv=cfg.levels[rt.currentLevel-1]||{sb:0,bb:0,ante:0}; const base=cfg.totalPackages*cfg.chipsPerPackage; const total=Math.max(0,base+(rt.chipOffset||0)); const avg=rt.players>0?Math.round(total/rt.players):0; const mins=Math.round(cfg.levelDuration/60); speak('当前盲注'+lv.sb+'比'+lv.bb+'，当前参赛人数'+rt.players+'人，总积分牌'+total+'，平均积分牌'+avg+'，倒计时'+mins+'分钟。'); }
+function updateVoiceUI(){ const label=cfg.voice?'🔊':'🔇'; const b=document.getElementById('voiceBtn'); if(b)b.textContent=label; const bl=document.getElementById('voiceBtnLand'); if(bl)bl.textContent=label; }
+function toggleVoice(){ cfg.voice=!cfg.voice; saveCfg(cfg); updateVoiceUI(); if(cfg.voice){ primeAudio(); speak('语音播报已开启'); } }
+function testVoice(){ if(!cfg.voice){ cfg.voice=true; saveCfg(cfg); updateVoiceUI(); if(document.getElementById('voiceToggle')) document.getElementById('voiceToggle').checked=true; } primeAudio(); announceLevel(); }
+function onVoiceChange(v){ cfg.voice=!!v; saveCfg(cfg); updateVoiceUI(); if(cfg.voice){ primeAudio(); speak('语音播报已开启'); } }
+if('speechSynthesis' in window){ try{ window.speechSynthesis.onvoiceschanged=loadVoices; }catch(e){} loadVoices(); }
 
 /* 横竖屏切换 */
 let isLandscape=false;
@@ -392,6 +411,7 @@ function syncSettings(){
   document.getElementById('levelMin').value=Math.round(cfg.levelDuration/60);
   document.getElementById('breakMin').value=Math.round(cfg.breakDuration/60);
   document.getElementById('autoNext').checked=cfg.autoNext;
+  document.getElementById('voiceToggle').checked=cfg.voice;
   document.getElementById('totalPackages').value=cfg.totalPackages;
   document.getElementById('chipsPerPackage').value=cfg.chipsPerPackage;
   document.getElementById('chipStep').value=cfg.chipStep;
@@ -422,6 +442,8 @@ function resetAll(){ if(!confirm('将恢复默认盲注结构、15 分钟一级�
 /* 启动 */
 catchUp();
 render();
+updateVoiceUI();
+document.addEventListener('click', primeAudio, {once:true});
 if(/[?&]run(&|$)/.test(location.search)||location.hash==='#run'){ rt.running=true; persist(); startTimer(); render(); }
 if(location.hash==='#land'){ toggleLandscape(); rt.running=true; persist(); startTimer(); render(); }
 </script>
