@@ -81,6 +81,7 @@
 
   /* ---- 横屏 16:9 ---- */
   .page-land{ padding:10px 14px 16px; display:flex; flex-direction:column; }
+  .page-land .header{ flex:none; margin-bottom:8px; }
   .land-main{ flex:1; min-height:0; display:flex; }
   .land-col{ background:var(--card); border:1px solid var(--line); border-radius:14px;
     padding:12px; margin-right:10px; display:flex; flex-direction:column; justify-content:center; min-width:0; }
@@ -196,6 +197,13 @@
 
     <!-- 横屏 16:9 主页 -->
     <div class="page page-land hidden" id="landPage">
+      <div class="header land-header">
+        <span class="title">♠ 比赛计时器</span>
+        <span class="header-btns">
+          <span class="ghost" onclick="toggleLandscape()">⤡ 竖屏</span>
+          <span class="ghost" onclick="showSettings()">⚙ 设置</span>
+        </span>
+      </div>
       <div class="land-main">
         <div class="land-col land-timer">
           <div class="row land-level-row">
