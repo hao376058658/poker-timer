@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>♠ 比赛计时器（小程序运行效果演示）</title>
+<title>Aces bar 赛事计时器</title>
 <style>
   :root{
     --bg:#0f1613; --card:#1a2620; --card2:#22322a; --line:#33473c;
@@ -34,6 +34,9 @@
 
   .header{ display:flex; justify-content:space-between; align-items:center; margin-bottom:12px; }
   .title{ font-size:18px; font-weight:700; letter-spacing:1px; }
+  .brand{ display:flex; flex-direction:column; line-height:1.1; }
+  .brand-name{ font-size:24px; font-weight:800; letter-spacing:1px; color:var(--gold); }
+  .brand-sub{ font-size:12px; color:var(--dim); letter-spacing:3px; margin-top:3px; }
   .header-btns{ display:flex; align-items:center; }
   .ghost{ background:var(--card2); border:1px solid var(--line); border-radius:9px;
     padding:7px 13px; font-size:13px; color:var(--txt); cursor:pointer; }
@@ -140,14 +143,17 @@
     <div class="statusbar"><span>9:41</span><span style="letter-spacing:1px;">●●●●○ <span style="letter-spacing:0;">▮</span></span></div>
     <div class="navbar">
       <span class="back" id="backBtn" onclick="showHome()">‹ 返回</span>
-      <span class="title" id="navTitle">比赛计时器</span>
+      <span class="title" id="navTitle">Aces bar 赛事计时器</span>
       <span class="cap"><span style="font-size:15px;">•••</span><span style="font-size:11px;">○</span></span>
     </div>
 
     <!-- 竖屏主页 -->
     <div class="page" id="homePage">
       <div class="header">
-        <span class="title">♠ 比赛计时器</span>
+        <div class="brand">
+          <div class="brand-name">♠ Aces bar</div>
+          <div class="brand-sub">赛事计时器</div>
+        </div>
         <span class="header-btns">
           <span class="ghost" id="voiceBtn" onclick="toggleVoice()">🔊</span>
           <span class="ghost" id="orientBtn" onclick="toggleLandscape()">⤢ 横屏</span>
@@ -200,7 +206,10 @@
     <!-- 横屏 16:9 主页 -->
     <div class="page page-land hidden" id="landPage">
       <div class="header land-header">
-        <span class="title">♠ 比赛计时器</span>
+        <div class="brand">
+          <div class="brand-name">♠ Aces bar</div>
+          <div class="brand-sub">赛事计时器</div>
+        </div>
         <span class="header-btns">
           <span class="ghost" id="voiceBtnLand" onclick="toggleVoice()">🔊</span>
           <span class="ghost" onclick="toggleLandscape()">⤡ 竖屏</span>
@@ -289,7 +298,7 @@
       <div class="note">提示：盲注结构最多 20 级；修改后回到首页即时生效。</div>
     </div>
 
-    <div class="demobar">小程序运行效果演示（网页复刻，原始代码：poker-timer-miniprogram）</div>
+    <div class="demobar">Aces bar 赛事计时器 · 网页版演示</div>
   </div>
 </div>
 
@@ -402,7 +411,7 @@ function showSettings(){
 function showHome(){
   document.getElementById('settingsPage').classList.add('hidden');
   document.getElementById('backBtn').classList.remove('on');
-  document.getElementById('navTitle').textContent='比赛计时器';
+  document.getElementById('navTitle').textContent='Aces bar 赛事计时器';
   if(isLandscape){ document.getElementById('homePage').classList.add('hidden'); document.getElementById('landPage').classList.remove('hidden'); }
   else { document.getElementById('landPage').classList.add('hidden'); document.getElementById('homePage').classList.remove('hidden'); }
   render();
