@@ -1,0 +1,421 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>♠ 比赛计时器（小程序运行效果演示）</title>
+<style>
+  :root{
+    --bg:#0f1613; --card:#1a2620; --card2:#22322a; --line:#33473c;
+    --txt:#eef3ef; --dim:#9db3a7; --gold:#e8b84b; --green:#2f8f5b;
+    --red:#e05656; --redbg:#3a2323; --next:#1d2a24;
+  }
+  *{box-sizing:border-box; margin:0; padding:0;}
+  body{
+    background:#20262a; min-height:100vh; display:flex; align-items:center; justify-content:center;
+    font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif; padding:40px 16px;
+  }
+  .phone{ width:375px; border-radius:44px; background:#000; padding:12px;
+    box-shadow:0 24px 60px rgba(0,0,0,.55); transition:width .25s ease; }
+  .phone.land{ width:760px; }
+  .screen{ border-radius:34px; overflow:hidden; background:var(--bg); color:var(--txt);
+    font-size:14px; height:720px; display:flex; flex-direction:column; position:relative; transition:height .25s ease; }
+  .phone.land .screen{ height:430px; }
+  .statusbar{ display:flex; justify-content:space-between; align-items:center;
+    padding:10px 20px 6px; font-size:12px; color:#fff; background:var(--bg); }
+  .navbar{ display:flex; align-items:center; justify-content:space-between; padding:8px 14px; background:var(--bg); }
+  .navbar .cap{ width:88px; height:28px; border:1px solid rgba(255,255,255,.28); border-radius:14px;
+    display:flex; align-items:center; justify-content:space-around; color:#fff; font-size:13px; }
+  .navbar .title{ font-size:16px; font-weight:600; color:#fff; }
+  .navbar .back{ width:88px; font-size:14px; color:#fff; visibility:hidden; }
+  .navbar .back.on{ visibility:visible; cursor:pointer; }
+  .page{ flex:1; overflow-y:auto; padding:12px 14px 40px; scrollbar-width:none; }
+  .page::-webkit-scrollbar{ display:none; }
+
+  .header{ display:flex; justify-content:space-between; align-items:center; margin-bottom:12px; }
+  .title{ font-size:18px; font-weight:700; letter-spacing:1px; }
+  .header-btns{ display:flex; align-items:center; }
+  .ghost{ background:var(--card2); border:1px solid var(--line); border-radius:9px;
+    padding:7px 13px; font-size:13px; color:var(--txt); cursor:pointer; }
+  .header-btns .ghost{ margin-left:8px; }
+
+  .card{ background:var(--card); border:1px solid var(--line); border-radius:16px; padding:16px 14px; margin-bottom:12px; }
+  .row{ display:flex; justify-content:space-between; align-items:center; }
+  .level-tag{ font-size:13px; color:var(--dim); }
+  .mode{ font-size:11px; padding:4px 9px; border-radius:20px; background:var(--card2); color:var(--gold); }
+  .mode-break{ background:var(--redbg); color:var(--red); }
+  .big{ font-size:55px; font-weight:800; text-align:center; letter-spacing:2px;
+    margin:8px 0; font-variant-numeric:tabular-nums; line-height:1.15; }
+  .time-break{ color:var(--red); }
+  .blinds{ display:flex; margin-top:8px; }
+  .blinds-mt{ margin-top:8px; }
+  .blind{ flex:1; background:var(--card2); border-radius:13px; padding:11px 4px; text-align:center; margin-right:8px; }
+  .blind:last-child{ margin-right:0; }
+  .blind-next{ background:var(--next); }
+  .lbl{ display:block; font-size:11px; color:var(--dim); margin-bottom:5px; }
+  .val{ display:block; font-size:19px; font-weight:700; color:var(--gold); font-variant-numeric:tabular-nums; }
+  .val-sm{ font-size:15px; }
+  .val-dim{ color:#b7c8bf; }
+  .stats{ display:flex; margin-bottom:12px; }
+  .stat{ flex:1; background:var(--card); border:1px solid var(--line); border-radius:14px;
+    padding:13px 4px; text-align:center; margin-right:8px; }
+  .stat:last-child{ margin-right:0; }
+  .stat .lbl{ margin-bottom:8px; }
+  .stat .val{ font-size:16px; color:var(--txt); }
+  .stepper{ display:flex; align-items:center; justify-content:center; }
+  .sbtn{ width:27px; height:27px; line-height:26px; border-radius:8px; border:1px solid var(--line);
+    background:var(--card2); text-align:center; font-size:16px; color:var(--txt); cursor:pointer; user-select:none; }
+  .num{ min-width:33px; font-size:17px; font-weight:700; text-align:center; cursor:pointer; }
+  .num-chips{ min-width:0; font-size:11px; font-weight:700; font-variant-numeric:tabular-nums; padding:0 3px; }
+  .controls{ display:flex; flex-wrap:wrap; margin-bottom:12px; }
+  .btn{ width:calc(50% - 4px); box-sizing:border-box; border-radius:14px; padding:15px 0;
+    text-align:center; font-size:15px; font-weight:600; margin-bottom:8px; cursor:pointer; user-select:none; }
+  .btn:nth-child(odd){ margin-right:8px; }
+  .btn-full{ width:100%; margin-right:0 !important; }
+  .btn-primary{ background:var(--green); color:#fff; }
+  .btn-secondary{ background:var(--card2); border:1px solid var(--line); color:var(--txt); }
+  .btn-gold{ background:var(--gold); color:#1a1a1a; }
+  .btn-danger{ background:var(--redbg); color:var(--red); }
+  .btn:active{ filter:brightness(.9); }
+  .note{ font-size:11px; color:var(--dim); line-height:1.8; }
+
+  /* ---- 横屏 16:9 ---- */
+  .page-land{ padding:10px 14px 16px; display:flex; flex-direction:column; }
+  .land-main{ flex:1; min-height:0; display:flex; }
+  .land-col{ background:var(--card); border:1px solid var(--line); border-radius:14px;
+    padding:12px; margin-right:10px; display:flex; flex-direction:column; justify-content:center; min-width:0; }
+  .land-col:last-child{ margin-right:0; }
+  .land-timer{ flex:1.7; }
+  .land-blinds{ flex:1; }
+  .land-stats{ flex:1.2; }
+  .land-level-row{ justify-content:center; }
+  .land-level-row .mode{ margin-left:8px; }
+  .big-land{ font-size:56px; font-weight:800; text-align:center; letter-spacing:2px;
+    font-variant-numeric:tabular-nums; line-height:1.1; margin:6px 0; }
+  .land-timer .btn{ width:100%; padding:11px 0; margin-bottom:0; }
+  .land-blinds .blind{ flex:none; width:100%; margin-right:0; margin-bottom:8px; padding:11px 6px; }
+  .land-blinds .blind:last-child{ margin-bottom:0; }
+  .land-stats .stat{ flex:none; width:100%; margin-right:0; margin-bottom:8px; padding:9px 4px; }
+  .land-stats .stat:last-child{ margin-bottom:0; }
+  .land-controls{ display:flex; margin-top:10px; }
+  .land-controls .btn{ flex:1; width:auto; margin-right:10px; margin-bottom:0; padding:11px 0; }
+  .land-controls .btn:last-child{ margin-right:0; }
+
+  /* 设置页 */
+  .group{ background:var(--card); border:1px solid var(--line); border-radius:14px; padding:12px 13px; margin-bottom:12px; }
+  .gt{ display:block; font-size:13px; color:var(--dim); margin-bottom:6px; }
+  .field{ display:flex; justify-content:space-between; align-items:center; padding:12px 0; border-bottom:1px solid var(--line); }
+  .field:last-child{ border-bottom:none; }
+  .name{ font-size:15px; }
+  .ipt{ width:90px; background:var(--card2); border:1px solid var(--line); border-radius:9px;
+    padding:7px 9px; font-size:15px; text-align:right; color:var(--txt); }
+  .lv-head,.lv-row{ display:flex; align-items:center; }
+  .lv-head{ padding:8px 0; font-size:12px; color:var(--dim); }
+  .lv-row{ padding:6px 0; }
+  .c1{ width:45px; } .c2,.c3,.c4{ flex:1; margin-right:6px; } .c5{ width:27px; text-align:center; }
+  .c4{ margin-right:0; }
+  .idx{ color:var(--dim); font-size:13px; text-align:left; }
+  .ipt-sm{ background:var(--card2); border:1px solid var(--line); border-radius:7px;
+    padding:7px 3px; font-size:13px; text-align:center; color:var(--txt); width:100%; }
+  .del{ color:var(--red); font-size:18px; line-height:1; cursor:pointer; }
+  .presets{ display:flex; margin-top:8px; }
+  .pchip{ flex:1; margin-right:6px; background:var(--card2); border:1px solid var(--line); border-radius:8px;
+    padding:7px 0; text-align:center; font-size:13px; color:var(--txt); cursor:pointer; }
+  .pchip:last-child{ margin-right:0; }
+  .add-lv{ margin-top:10px; background:var(--card2); border:1px solid var(--line); border-radius:11px;
+    padding:12px 0; text-align:center; font-size:14px; color:var(--txt); cursor:pointer; }
+  .btns{ display:flex; margin-top:4px; }
+  .btns .btn{ flex:1; margin-right:8px; }
+  .btns .btn:last-child{ margin-right:0; }
+  .hidden{ display:none !important; }
+  .demobar{ position:absolute; left:0; right:0; bottom:0; background:rgba(0,0,0,.55);
+    color:#9db3a7; font-size:10px; text-align:center; padding:3px 0; }
+</style>
+</head>
+<body>
+<div class="phone" id="phone">
+  <div class="screen" id="screen">
+    <div class="statusbar"><span>9:41</span><span style="letter-spacing:1px;">●●●●○ <span style="letter-spacing:0;">▮</span></span></div>
+    <div class="navbar">
+      <span class="back" id="backBtn" onclick="showHome()">‹ 返回</span>
+      <span class="title" id="navTitle">比赛计时器</span>
+      <span class="cap"><span style="font-size:15px;">•••</span><span style="font-size:11px;">○</span></span>
+    </div>
+
+    <!-- 竖屏主页 -->
+    <div class="page" id="homePage">
+      <div class="header">
+        <span class="title">♠ 比赛计时器</span>
+        <span class="header-btns">
+          <span class="ghost" id="orientBtn" onclick="toggleLandscape()">⤢ 横屏</span>
+          <span class="ghost" onclick="showSettings()">⚙ 设置</span>
+        </span>
+      </div>
+      <div class="card">
+        <div class="row">
+          <span class="level-tag" id="levelTag">级别 1 / 20</span>
+          <span class="mode" id="modeTag">盲注阶段</span>
+        </div>
+        <div class="big" id="timeText">15:00</div>
+        <div class="blinds">
+          <div class="blind"><span class="lbl">当前盲注</span><span class="val" id="curBlind">25/50</span></div>
+          <div class="blind blind-next"><span class="lbl">下一级盲注</span><span class="val val-dim" id="nextBlind">50/100</span></div>
+        </div>
+        <div class="blinds blinds-mt">
+          <div class="blind"><span class="lbl">前注 Ante</span><span class="val val-sm" id="curAnte">0</span></div>
+          <div class="blind blind-next"><span class="lbl">下一级前注</span><span class="val val-sm val-dim" id="nextAnte">0</span></div>
+        </div>
+      </div>
+      <div class="stats">
+        <div class="stat">
+          <span class="lbl">参赛人数</span>
+          <div class="stepper">
+            <span class="sbtn" onclick="changePlayers(-1)">−</span>
+            <span class="num" id="playersNum" onclick="editPlayers()">9</span>
+            <span class="sbtn" onclick="changePlayers(1)">＋</span>
+          </div>
+        </div>
+        <div class="stat"><span class="lbl">总积分牌</span>
+          <div class="stepper">
+            <span class="sbtn" onclick="changeTotalChips(-1)">−</span>
+            <span class="num num-chips" id="totalChips">90,000</span>
+            <span class="sbtn" onclick="changeTotalChips(1)">＋</span>
+          </div>
+        </div>
+        <div class="stat"><span class="lbl">平均积分牌</span><span class="val" id="avgChips">10,000</span></div>
+      </div>
+      <div class="controls">
+        <div class="btn btn-primary btn-full" id="runBtn" onclick="toggleRun()">▶ 开始计时</div>
+        <div class="btn btn-secondary" onclick="stepLevel(-1)">◀ 上一级</div>
+        <div class="btn btn-secondary" onclick="stepLevel(1)">下一级 ▶</div>
+        <div class="btn btn-gold" id="breakBtn" onclick="toggleBreak()">☕ 进入休息</div>
+        <div class="btn btn-danger" onclick="resetLevel()">↺ 重置本级</div>
+      </div>
+      <div class="note">总积分牌 = 套餐数 × 单套餐筹码；平均积分牌 = 总积分牌 ÷ 实时参赛人数。盲注结构、单级时长、套餐数均可在「设置」内修改。</div>
+    </div>
+
+    <!-- 横屏 16:9 主页 -->
+    <div class="page page-land hidden" id="landPage">
+      <div class="land-main">
+        <div class="land-col land-timer">
+          <div class="row land-level-row">
+            <span class="level-tag" id="landLevelTag">级别 1 / 20</span>
+            <span class="mode" id="landModeTag">盲注阶段</span>
+          </div>
+          <div class="big-land" id="landTimeText">15:00</div>
+          <div class="btn btn-primary" id="landRunBtn" onclick="toggleRun()">▶ 开始计时</div>
+        </div>
+        <div class="land-col land-blinds">
+          <div class="blind"><span class="lbl">当前盲注</span><span class="val" id="landCurBlind">25/50</span></div>
+          <div class="blind blind-next"><span class="lbl">下一级盲注</span><span class="val val-dim" id="landNextBlind">50/100</span></div>
+          <div class="blind"><span class="lbl">前注 Ante</span><span class="val val-sm" id="landCurAnte">0</span></div>
+        </div>
+        <div class="land-col land-stats">
+          <div class="stat">
+            <span class="lbl">参赛人数</span>
+            <div class="stepper">
+              <span class="sbtn" onclick="changePlayers(-1)">−</span>
+              <span class="num" id="landPlayersNum" onclick="editPlayers()">9</span>
+              <span class="sbtn" onclick="changePlayers(1)">＋</span>
+            </div>
+          </div>
+          <div class="stat"><span class="lbl">总积分牌</span>
+            <div class="stepper">
+              <span class="sbtn" onclick="changeTotalChips(-1)">−</span>
+              <span class="num num-chips" id="landTotalChips">90,000</span>
+              <span class="sbtn" onclick="changeTotalChips(1)">＋</span>
+            </div>
+          </div>
+          <div class="stat"><span class="lbl">平均积分牌</span><span class="val" id="landAvgChips">10,000</span></div>
+        </div>
+      </div>
+      <div class="land-controls">
+        <div class="btn btn-secondary" onclick="stepLevel(-1)">◀ 上一级</div>
+        <div class="btn btn-secondary" onclick="stepLevel(1)">下一级 ▶</div>
+        <div class="btn btn-gold" id="landBreakBtn" onclick="toggleBreak()">☕ 进入休息</div>
+        <div class="btn btn-danger" onclick="resetLevel()">↺ 重置本级</div>
+      </div>
+    </div>
+
+    <!-- 设置页 -->
+    <div class="page hidden" id="settingsPage">
+      <div class="group">
+        <span class="gt">计时规则</span>
+        <div class="field"><span class="name">单级时长（分钟）</span><input class="ipt" type="number" id="levelMin" onchange="onLevelMin(this.value)"></div>
+        <div class="field"><span class="name">休息时长（分钟）</span><input class="ipt" type="number" id="breakMin" onchange="onBreakMin(this.value)"></div>
+        <div class="field"><span class="name">到点自动进入下一级</span>
+          <label class="switch"><input type="checkbox" id="autoNext" onchange="onAutoNext(this.checked)"><span class="slider"></span></label>
+        </div>
+      </div>
+      <div class="group">
+        <span class="gt">筹码配置</span>
+        <div class="field"><span class="name">套餐数（总份数）</span><input class="ipt" type="number" id="totalPackages" onchange="onPackages(this.value)"></div>
+        <div class="field"><span class="name">单套餐筹码数</span><input class="ipt" type="number" id="chipsPerPackage" onchange="onChipsPer(this.value)"></div>
+        <div class="field"><span class="name">总积分牌加减单位</span><input class="ipt" type="number" id="chipStep" onchange="onChipStep(this.value)"></div>
+        <div class="presets">
+          <span class="pchip" onclick="setChipStep(10000)">1 万</span>
+          <span class="pchip" onclick="setChipStep(50000)">5 万</span>
+          <span class="pchip" onclick="setChipStep(100000)">10 万</span>
+          <span class="pchip" onclick="setChipStep(1000000)">100 万</span>
+        </div>
+      </div>
+      <div class="group">
+        <span class="gt">各级盲注结构（小盲 / 大盲 / 前注）</span>
+        <div class="lv-head"><span class="c1">级别</span><span class="c2">小盲</span><span class="c3">大盲</span><span class="c4">前注</span><span class="c5"></span></div>
+        <div id="levelsTable"></div>
+        <div class="add-lv" onclick="addLevel()">＋ 添加级别</div>
+      </div>
+      <div class="btns">
+        <div class="btn btn-primary" onclick="save()">保存设置</div>
+        <div class="btn btn-danger" onclick="resetAll()">恢复默认</div>
+      </div>
+      <div class="note">提示：盲注结构最多 20 级；修改后回到首页即时生效。</div>
+    </div>
+
+    <div class="demobar">小程序运行效果演示（网页复刻，原始代码：poker-timer-miniprogram）</div>
+  </div>
+</div>
+
+<script>
+/* ===== 配置（对应 utils/config.js）===== */
+const DEFAULT_LEVELS = [
+  { sb: 25, bb: 50, ante: 0 }, { sb: 50, bb: 100, ante: 0 }, { sb: 75, bb: 150, ante: 0 },
+  { sb: 100, bb: 200, ante: 25 }, { sb: 150, bb: 300, ante: 25 }, { sb: 200, bb: 400, ante: 50 },
+  { sb: 300, bb: 600, ante: 75 }, { sb: 400, bb: 800, ante: 100 }, { sb: 500, bb: 1000, ante: 100 },
+  { sb: 600, bb: 1200, ante: 200 }, { sb: 800, bb: 1600, ante: 200 }, { sb: 1000, bb: 2000, ante: 300 },
+  { sb: 1200, bb: 2400, ante: 300 }, { sb: 1500, bb: 3000, ante: 400 }, { sb: 2000, bb: 4000, ante: 500 },
+  { sb: 2500, bb: 5000, ante: 500 }, { sb: 3000, bb: 6000, ante: 750 }, { sb: 4000, bb: 8000, ante: 1000 },
+  { sb: 5000, bb: 10000, ante: 1000 }, { sb: 6000, bb: 12000, ante: 2000 }
+];
+const CFG_KEY='poker_timer_cfg_v1', RT_KEY='poker_timer_rt_v1';
+function clone(o){ return JSON.parse(JSON.stringify(o)); }
+function defaultCfg(){ return { levelDuration:15*60, breakDuration:5*60, autoNext:true, totalPackages:9, chipsPerPackage:10000, chipStep:10000, levels:clone(DEFAULT_LEVELS) }; }
+function getCfg(){ const base=defaultCfg(); try{ const s=localStorage.getItem(CFG_KEY); if(s){ const saved=JSON.parse(s); if(saved&&typeof saved==='object'){ const m=Object.assign({},base,saved); if(!Array.isArray(m.levels)||m.levels.length===0)m.levels=base.levels; return m; } } }catch(e){} return base; }
+function saveCfg(c){ try{ localStorage.setItem(CFG_KEY,JSON.stringify(c)); }catch(e){} }
+function resetCfg(){ const c=defaultCfg(); saveCfg(c); return c; }
+function defaultRt(cfg){ return { currentLevel:1, levelRemaining:cfg.levelDuration, breakRemaining:cfg.breakDuration, mode:'play', running:false, players:9, chipOffset:0, savedAt:Date.now() }; }
+function getRt(cfg){ const base=defaultRt(cfg); try{ const s=localStorage.getItem(RT_KEY); if(s){ const saved=JSON.parse(s); if(saved&&typeof saved==='object'){ const rt=Object.assign({},base,saved); const n=cfg.levels.length; rt.currentLevel=Math.min(Math.max(1,Number(rt.currentLevel)||1),n); if(rt.levelRemaining<0)rt.levelRemaining=0; if(rt.breakRemaining<0)rt.breakRemaining=0; if(!isFinite(Number(rt.chipOffset)))rt.chipOffset=0; return rt; } } }catch(e){} return base; }
+function saveRt(rt){ try{ localStorage.setItem(RT_KEY,JSON.stringify(rt)); }catch(e){} }
+
+let cfg=getCfg();
+let rt=getRt(cfg);
+let timer=null;
+
+function pad(n){ return n<10?'0'+n:''+n; }
+function toText(sec){ const s=Math.max(0,Math.floor(sec)); return pad(Math.floor(s/60))+':'+pad(s%60); }
+function fmtNum(n){ return String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g,','); }
+function persist(){ rt.savedAt=Date.now(); saveRt(rt); }
+function catchUp(){ if(!rt.running||!rt.savedAt)return; const gap=Math.floor((Date.now()-rt.savedAt)/1000); if(gap>0)applyElapsed(gap); }
+function applyElapsed(sec){ let left=Math.max(0,Math.floor(sec)); let guard=0;
+  while(left>0&&guard++<500){
+    if(rt.mode==='break'){ if(rt.breakRemaining>left){rt.breakRemaining-=left;left=0;} else {rt.breakRemaining=0;rt.mode='play';rt.running=false;left=0;} }
+    else { if(rt.levelRemaining>left){rt.levelRemaining-=left;left=0;} else { left-=rt.levelRemaining; if(cfg.autoNext&&rt.currentLevel<cfg.levels.length){rt.currentLevel+=1;rt.levelRemaining=cfg.levelDuration;} else {rt.levelRemaining=0;rt.running=false;left=0;} } }
+  }
+  persist();
+}
+function setTxt(id,v){ const el=document.getElementById(id); if(el) el.textContent=v; }
+function render(){
+  const base=cfg.totalPackages*cfg.chipsPerPackage;
+  const total=Math.max(0,base+(rt.chipOffset||0));
+  const avg=rt.players>0?total/rt.players:0;
+  const isBreak=rt.mode==='break';
+  const lv=cfg.levels[rt.currentLevel-1]||{sb:0,bb:0,ante:0};
+  const nextLv=cfg.levels[rt.currentLevel]||null;
+  const modeText=isBreak?'休息时间':'盲注阶段';
+  const timeText=toText(isBreak?rt.breakRemaining:rt.levelRemaining);
+  const runLabel=rt.running?'⏸ 暂停计时':'▶ 开始计时';
+  const runLabelShort=rt.running?'⏸ 暂停':'▶ 开始';
+  const breakLabel=isBreak?'☕ 结束休息':'☕ 进入休息';
+  setTxt('levelTag','级别 '+rt.currentLevel+' / '+cfg.levels.length);
+  setTxt('landLevelTag','级别 '+rt.currentLevel+' / '+cfg.levels.length);
+  const mt=document.getElementById('modeTag'); mt.textContent=modeText; mt.className='mode'+(isBreak?' mode-break':'');
+  const lmt=document.getElementById('landModeTag'); lmt.textContent=modeText; lmt.className='mode'+(isBreak?' mode-break':'');
+  const tt=document.getElementById('timeText'); tt.textContent=timeText; tt.className='big'+(isBreak?' time-break':'');
+  const ltt=document.getElementById('landTimeText'); ltt.textContent=timeText; ltt.className='big-land'+(isBreak?' time-break':'');
+  setTxt('curBlind',lv.sb+'/'+lv.bb); setTxt('landCurBlind',lv.sb+'/'+lv.bb);
+  setTxt('nextBlind',nextLv?(nextLv.sb+'/'+nextLv.bb):'—'); setTxt('landNextBlind',nextLv?(nextLv.sb+'/'+nextLv.bb):'—');
+  setTxt('curAnte',lv.ante); setTxt('landCurAnte',lv.ante);
+  setTxt('nextAnte',nextLv?nextLv.ante:'—');
+  setTxt('playersNum',rt.players); setTxt('landPlayersNum',rt.players);
+  setTxt('totalChips',fmtNum(total)); setTxt('landTotalChips',fmtNum(total));
+  setTxt('avgChips',fmtNum(avg)); setTxt('landAvgChips',fmtNum(avg));
+  setTxt('runBtn',runLabel); setTxt('landRunBtn',runLabelShort);
+  setTxt('breakBtn',breakLabel); setTxt('landBreakBtn',breakLabel);
+}
+function startTimer(){ stopTimer(); timer=setInterval(()=>{ if(rt.running){ applyElapsed(1); render(); } },1000); }
+function stopTimer(){ if(timer){ clearInterval(timer); timer=null; } }
+function toggleRun(){ rt.running=!rt.running; persist(); if(rt.running)startTimer(); else stopTimer(); render(); }
+function changePlayers(d){ rt.players=Math.max(0,rt.players+d); persist(); render(); }
+function changeTotalChips(d){ const step=cfg.chipStep||10000; const base=cfg.totalPackages*cfg.chipsPerPackage; const cur=base+(rt.chipOffset||0); let next=cur+d*step; if(next<0)next=0; rt.chipOffset=next-base; persist(); render(); }
+function editPlayers(){ const v=prompt('设置参赛人数（当前 '+rt.players+' 人）',''+rt.players); if(v===null)return; const n=parseInt(v,10); if(isNaN(n)||n<0){alert('请输入有效人数');return;} rt.players=n; persist(); render(); }
+function stepLevel(d){ const n=cfg.levels.length; rt.currentLevel=Math.min(n,Math.max(1,rt.currentLevel+d)); rt.levelRemaining=cfg.levelDuration; persist(); render(); }
+function resetLevel(){ rt.levelRemaining=cfg.levelDuration; persist(); render(); }
+function toggleBreak(){ if(rt.mode==='play'){rt.mode='break';rt.breakRemaining=cfg.breakDuration;} else {rt.mode='play';} persist(); render(); }
+
+/* 横竖屏切换 */
+let isLandscape=false;
+function toggleLandscape(){
+  isLandscape=!isLandscape;
+  document.getElementById('phone').classList.toggle('land',isLandscape);
+  document.getElementById('homePage').classList.toggle('hidden',isLandscape);
+  document.getElementById('landPage').classList.toggle('hidden',!isLandscape);
+  document.getElementById('orientBtn').textContent=isLandscape?'⤡ 竖屏':'⤢ 横屏';
+  render();
+}
+
+/* 设置页 */
+function showSettings(){
+  document.getElementById('homePage').classList.add('hidden');
+  document.getElementById('landPage').classList.add('hidden');
+  document.getElementById('settingsPage').classList.remove('hidden');
+  document.getElementById('navTitle').textContent='后台设置';
+  document.getElementById('backBtn').classList.add('on');
+  syncSettings();
+}
+function showHome(){
+  document.getElementById('settingsPage').classList.add('hidden');
+  document.getElementById('backBtn').classList.remove('on');
+  document.getElementById('navTitle').textContent='比赛计时器';
+  if(isLandscape){ document.getElementById('homePage').classList.add('hidden'); document.getElementById('landPage').classList.remove('hidden'); }
+  else { document.getElementById('landPage').classList.add('hidden'); document.getElementById('homePage').classList.remove('hidden'); }
+  render();
+}
+function syncSettings(){
+  document.getElementById('levelMin').value=Math.round(cfg.levelDuration/60);
+  document.getElementById('breakMin').value=Math.round(cfg.breakDuration/60);
+  document.getElementById('autoNext').checked=cfg.autoNext;
+  document.getElementById('totalPackages').value=cfg.totalPackages;
+  document.getElementById('chipsPerPackage').value=cfg.chipsPerPackage;
+  document.getElementById('chipStep').value=cfg.chipStep;
+  renderLevelsTable();
+}
+function renderLevelsTable(){
+  const el=document.getElementById('levelsTable'); let h='';
+  cfg.levels.forEach((lv,i)=>{ h+='<div class="lv-row">'+'<span class="c1 idx">'+(i+1)+'</span>'
+    +'<input class="c2 ipt-sm" type="number" value="'+lv.sb+'" onchange="onLv('+i+',\'sb\',this.value)">'
+    +'<input class="c3 ipt-sm" type="number" value="'+lv.bb+'" onchange="onLv('+i+',\'bb\',this.value)">'
+    +'<input class="c4 ipt-sm" type="number" value="'+lv.ante+'" onchange="onLv('+i+',\'ante\',this.value)">'
+    +'<span class="c5 del" onclick="delLevel('+i+')">×</span></div>'; });
+  el.innerHTML=h;
+}
+function onLevelMin(v){ let m=Number(v); if(isNaN(m)||m<1)m=15; if(m>60)m=60; cfg.levelDuration=m*60; syncSettings(); }
+function onBreakMin(v){ let m=Number(v); if(isNaN(m)||m<1)m=5; if(m>60)m=60; cfg.breakDuration=m*60; syncSettings(); }
+function onAutoNext(v){ cfg.autoNext=v; }
+function onPackages(v){ let x=Number(v); if(isNaN(x)||x<1)x=1; cfg.totalPackages=Math.floor(x); syncSettings(); }
+function onChipsPer(v){ let x=Number(v); if(isNaN(x)||x<1)x=10000; cfg.chipsPerPackage=Math.floor(x); syncSettings(); }
+function onChipStep(v){ let x=Number(v); if(isNaN(x)||x<1)x=10000; cfg.chipStep=Math.floor(x); syncSettings(); }
+function setChipStep(v){ if(v&&v>0){ cfg.chipStep=v; syncSettings(); } }
+function onLv(i,k,v){ let x=Number(v); if(isNaN(x)||x<0)x=0; cfg.levels[i][k]=Math.floor(x); }
+function addLevel(){ if(cfg.levels.length>=20){alert('最多 20 个级别');return;} const last=cfg.levels[cfg.levels.length-1]; cfg.levels.push({sb:last.sb*2,bb:last.bb*2,ante:last.ante}); syncSettings(); }
+function delLevel(i){ if(cfg.levels.length<=1){alert('至少保留 1 个级别');return;} cfg.levels.splice(i,1); syncSettings(); }
+function save(){ saveCfg(cfg); alert('已保存'); showHome(); }
+function resetAll(){ if(!confirm('将恢复默认盲注结构、15 分钟一级、9 人 90000 筹码，确定吗？'))return; cfg=resetCfg(); syncSettings(); alert('已恢复默认'); }
+
+/* 启动 */
+catchUp();
+render();
+if(/[?&]run(&|$)/.test(location.search)||location.hash==='#run'){ rt.running=true; persist(); startTimer(); render(); }
+if(location.hash==='#land'){ toggleLandscape(); rt.running=true; persist(); startTimer(); render(); }
+</script>
+</body>
+</html>
